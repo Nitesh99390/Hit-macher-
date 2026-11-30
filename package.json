@@ -1,0 +1,11 @@
+{
+  "name": "hit-machar",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Hit Machar: an endless stick shooter. Static site, no build step.",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test tests/game.test.mjs"
+  }
+}

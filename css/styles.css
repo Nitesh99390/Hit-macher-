@@ -1,0 +1,638 @@
+/* =========================================================================
+   Hit Machar
+   One rule for every surface: an ink outline and a hard, offset shadow with
+   no blur. Bangers speaks in shouts (titles, buttons, the bubble). Caveat is
+   the handwritten voice (tagline, hints, labels, credit).
+   ========================================================================= */
+
+/* Self-hosted, latin subset. Caveat is a variable font, so one file covers 400–700. */
+@font-face {
+  font-family: 'Bangers';
+  src: url('../fonts/bangers-latin-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Caveat';
+  src: url('../fonts/caveat-latin-variable.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Palette: five named colours and one text tone. */
+  --paper: #ffffff; /* the comic page, matching the white backgrounds in the art */
+  --ink: #17130f; /* outlines and type */
+  --sun: #ffd23f; /* primary buttons and hard shadows */
+  --ember: #e4262e; /* the mosquito's red: focus rings and small accents */
+  --dusk: #10131c; /* night backdrop and dark overlays */
+  --graphite: #545a63; /* secondary text on paper */
+
+  --font-display: 'Bangers', Impact, 'Arial Narrow', sans-serif;
+  --font-hand: 'Caveat', 'Segoe Print', cursive;
+}
+
+/* ---- Base ----------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Keep [hidden] authoritative even when a class sets display. */
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--dusk);
+}
+
+body {
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ember);
+  outline-offset: 3px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Frame: full screen on phones, a 9:16 panel on wide screens ----------- */
+
+.app {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--dusk);
+}
+
+/* Container units (cqw, cqh) size everything relative to the stage, not the window. */
+.stage {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--paper);
+  container-type: size;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+}
+
+@media (min-aspect-ratio: 9/16) {
+  .stage {
+    width: auto;
+    max-width: 100vw;
+    aspect-ratio: 9 / 16;
+    border-radius: 24px;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5);
+  }
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The game field owns its touches (aiming), so the browser must not pan or zoom it. */
+  touch-action: none;
+}
+
+/* ---- HUD ----------------------------------------------------------------- */
+
+.scoreboard {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 2.4cqh);
+  left: 50%;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.scoreboard__value {
+  font-family: var(--font-display);
+  font-size: 3.2rem;
+  font-size: clamp(2.6rem, 12cqw, 4.25rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  text-shadow: 3px 3px 0 var(--sun);
+}
+
+.scoreboard__label {
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 1.3rem;
+  font-size: clamp(1.2rem, 4.4cqw, 1.5rem);
+  line-height: 1;
+  color: var(--graphite);
+}
+
+.hint {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  z-index: 6;
+  display: grid;
+  gap: 0.1em;
+  margin: 0;
+  padding: 0.35em 0.9em;
+  text-align: center;
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 2rem;
+  font-size: clamp(1.6rem, 6.4cqw, 2.3rem);
+  line-height: 1.05;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 5px 5px 0 var(--sun);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.96);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.hint.is-visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.icon-btn {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.icon-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.icon-btn--fullscreen {
+  left: calc(env(safe-area-inset-left, 0px) + 12px);
+}
+
+.icon-btn--pause {
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+}
+
+.icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon--pause,
+.icon--play {
+  fill: currentColor;
+  stroke: none;
+}
+
+.icon-btn .icon--shrink {
+  display: none;
+}
+
+.icon-btn.is-fullscreen .icon--expand {
+  display: none;
+}
+
+.icon-btn.is-fullscreen .icon--shrink {
+  display: block;
+}
+
+/* ---- Screens (menu, pause, apology) ------------------------------------- */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.2cqh;
+  padding: calc(env(safe-area-inset-top, 0px) + 4cqh) 6cqw
+    calc(env(safe-area-inset-bottom, 0px) + 4cqh);
+  text-align: center;
+}
+
+.screen--menu {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.screen--dark {
+  color: var(--paper);
+  background: rgba(16, 19, 28, 0.88);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.screen__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 4rem;
+  font-size: clamp(2.8rem, 13cqw, 4.6rem);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sun);
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3cqw;
+}
+
+/* Menu hero: the character with his speech bubble, then the title. */
+
+.hero {
+  display: grid;
+  justify-items: center;
+  gap: 1.8cqh;
+}
+
+.hero__stage {
+  position: relative;
+  width: min(60cqw, 330px);
+}
+
+.hero__char {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: url('../assets/menu_character.webp') 0% 0% / 300% 200% no-repeat;
+  animation: menu-idle 2s steps(1, end) infinite; /* 6 frames, 333 ms each */
+}
+
+@keyframes menu-idle {
+  0% { background-position: 0% 0%; }
+  16.66% { background-position: 50% 0%; }
+  33.33% { background-position: 100% 0%; }
+  50% { background-position: 0% 100%; }
+  66.66% { background-position: 50% 100%; }
+  83.33% { background-position: 100% 100%; }
+  100% { background-position: 0% 0%; }
+}
+
+.bubble {
+  position: absolute;
+  top: 2%;
+  width: max-content;
+  max-width: min(62%, 16rem);
+  margin: 0;
+  padding: 0.6em 0.95em;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.1rem;
+  font-size: clamp(1.1rem, 4.2cqw, 1.45rem);
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 5px 5px 0 var(--sun);
+}
+
+.bubble::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  background: var(--paper);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.bubble[data-side='right'] {
+  left: 64%;
+  transform-origin: left center;
+}
+
+.bubble[data-side='right']::after {
+  left: -9px;
+  border-bottom: 3px solid var(--ink);
+  border-left: 3px solid var(--ink);
+}
+
+.bubble[data-side='left'] {
+  right: 64%;
+  transform-origin: right center;
+}
+
+.bubble[data-side='left']::after {
+  right: -9px;
+  border-top: 3px solid var(--ink);
+  border-right: 3px solid var(--ink);
+}
+
+.bubble.is-popping[data-side='right'] {
+  animation: bubble-pop-right 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.bubble.is-popping[data-side='left'] {
+  animation: bubble-pop-left 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes bubble-pop-right {
+  0% { transform: scale(0) rotate(-14deg); opacity: 0; }
+  60% { transform: scale(1.08) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(2deg); opacity: 1; }
+}
+
+@keyframes bubble-pop-left {
+  0% { transform: scale(0) rotate(14deg); opacity: 0; }
+  60% { transform: scale(1.08) rotate(-4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-2deg); opacity: 1; }
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 3.6rem;
+  font-size: clamp(3rem, 15cqw, 6.25rem);
+  line-height: 0.95;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-shadow: 4px 4px 0 var(--sun);
+}
+
+.tagline {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 1.6rem;
+  font-size: clamp(1.4rem, 5cqw, 1.9rem);
+  line-height: 1;
+  color: var(--ink);
+}
+
+.menu-actions {
+  display: grid;
+  justify-items: center;
+  gap: 1.6cqh;
+}
+
+.howto {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-weight: 600;
+  font-size: 1.4rem;
+  font-size: clamp(1.25rem, 4.6cqw, 1.6rem);
+  line-height: 1.2;
+  color: var(--graphite);
+}
+
+.credit {
+  position: absolute;
+  right: max(18px, 5cqw);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + max(14px, 3cqh));
+  margin: 0;
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 1.6rem;
+  font-size: clamp(1.4rem, 4.8cqw, 1.9rem);
+  line-height: 1;
+  color: var(--ink);
+}
+
+.credit__dash {
+  color: var(--ember);
+}
+
+/* ---- Buttons ----------------------------------------------------------------
+   Buttons press down into their own shadow. The primary action is sun-yellow. */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  min-height: 58px;
+  margin: 0;
+  padding: 0.5em 1.5em;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.9rem;
+  font-size: clamp(1.5rem, 6cqw, 2.1rem);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 6px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.btn--primary {
+  background: var(--sun);
+}
+
+.btn .icon {
+  width: 0.9em;
+  height: 0.9em;
+}
+
+/* ---- Apology ----------------------------------------------------------------- */
+
+.apology__card {
+  display: block;
+  width: min(70cqw, 340px);
+  height: auto;
+  background: var(--paper);
+  border: 4px solid var(--paper);
+  border-radius: 24px;
+  box-shadow: 8px 8px 0 var(--sun);
+}
+
+/* ---- Loader ------------------------------------------------------------------ */
+
+.loader {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3cqh;
+  padding: 6cqw;
+  text-align: center;
+  background: var(--paper);
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+.loader.is-done {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.loader__brand {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 3.6rem;
+  font-size: clamp(2.8rem, 13cqw, 4.6rem);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-shadow: 3px 3px 0 var(--sun);
+}
+
+.loader__text {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 1.3rem;
+  font-size: clamp(1.3rem, 4.6cqw, 1.7rem);
+  line-height: 1;
+  color: var(--graphite);
+}
+
+.loader__bar {
+  width: min(62cqw, 280px);
+  height: 16px;
+  overflow: hidden;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 99px;
+}
+
+.loader__fill {
+  width: 0;
+  height: 100%;
+  background: var(--sun);
+  transition: width 0.2s ease-out;
+}
+
+.loader__error {
+  display: grid;
+  justify-items: center;
+  gap: 2.4cqh;
+}
+
+.loader__error p {
+  margin: 0;
+  max-width: 24ch;
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 1.3rem;
+  font-size: clamp(1.3rem, 4.8cqw, 1.7rem);
+  line-height: 1.2;
+  color: var(--ember);
+}
+
+/* ---- Landscape phone prompt (outside the stage so it covers everything) -- */
+
+.rotate-hint {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  place-content: center;
+  justify-items: center;
+  padding: 8vmin;
+  text-align: center;
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.rotate-hint p {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 8vmin, 3rem);
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .rotate-hint {
+    display: grid;
+  }
+}
+
+/* ---- Reduced motion ---------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__char {
+    animation: none;
+  }
+
+  .bubble.is-popping[data-side='right'],
+  .bubble.is-popping[data-side='left'] {
+    animation: none;
+  }
+
+  .hint,
+  .loader,
+  .loader__fill,
+  .btn,
+  .icon-btn {
+    transition: none;
+  }
+}
